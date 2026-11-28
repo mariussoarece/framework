@@ -1,7 +1,7 @@
 // Language, video quality, join code (owners), switch organization (clients),
 // sign out and Delete my account.
 import React, { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Choice, Field, Message, Muted, Screen } from '../src/components/ui';
 import { useI18n } from '../src/i18n/I18nProvider';
@@ -10,6 +10,7 @@ import { api } from '../src/lib/api';
 import { OptionField } from '../src/components/pickers';
 import { setOrganizationTimezone } from '../src/lib/data';
 import { deviceTimeZone, TIME_ZONES } from '../src/lib/schedule';
+import { legalUrl } from '../src/lib/config';
 import { supabase } from '../src/lib/supabase';
 import { useSession } from '../src/lib/session';
 import type { VideoQuality } from '../src/lib/types';
@@ -157,6 +158,8 @@ export default function Settings() {
         {profile?.role !== 'super_admin' ? (
           <Button kind="danger" label={t('settings.delete')} onPress={confirmDelete} busy={busy} />
         ) : null}
+        <Button kind="link" label={t('legal.privacy')} onPress={() => Linking.openURL(legalUrl('privacy', language))} />
+        <Button kind="link" label={t('legal.terms')} onPress={() => Linking.openURL(legalUrl('terms', language))} />
       </View>
     </Screen>
   );

@@ -1,5 +1,6 @@
 // Sign in / create account / forgot password.
 import React, { useState } from 'react';
+import { Linking } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Field, Message, Muted, Screen, Title } from '../src/components/ui';
 import { useI18n } from '../src/i18n/I18nProvider';
@@ -7,6 +8,7 @@ import { supabase } from '../src/lib/supabase';
 import { useSession } from '../src/lib/session';
 import { api } from '../src/lib/api';
 import { deviceInfo } from '../src/lib/device';
+import { legalUrl } from '../src/lib/config';
 
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
@@ -74,6 +76,13 @@ export default function Auth() {
       <Button kind="link" label={mode === 'signIn' ? t('auth.toSignUp') : t('auth.toSignIn')}
         onPress={() => { setMode(mode === 'signIn' ? 'signUp' : 'signIn'); setError(null); }} />
       {mode === 'signIn' ? <Button kind="link" label={t('auth.forgot')} onPress={forgot} /> : null}
+      {mode === 'signUp' ? (
+        <>
+          <Muted>{t('legal.signUpNote')}</Muted>
+          <Button kind="link" label={t('legal.terms')} onPress={() => Linking.openURL(legalUrl('terms', language))} />
+          <Button kind="link" label={t('legal.privacy')} onPress={() => Linking.openURL(legalUrl('privacy', language))} />
+        </>
+      ) : null}
       <Muted>{' '}</Muted>
       <Button kind="link" label={t('common.back')} onPress={() => router.back()} />
     </Screen>
