@@ -199,3 +199,25 @@ sudo certbot --nginx -d myritmio.com -d www.myritmio.com
 ```
 The pages are the files in `infra/site/`; after a `git pull` they are live at once.
 Check: https://myritmio.com/become-owner/
+
+## 10. contact@myritmio.com (receive emails)
+
+Port 25 on the VPS is closed to the internet, so the VPS does not receive mail. Incoming mail for
+myritmio.com goes through **Cloudflare Email Routing** and is forwarded to your personal address.
+Sending (no-reply@myritmio.com from the VPS) does not change.
+
+1. Cloudflare → myritmio.com → **Email** → **Email Routing** → *Get started*.
+2. Custom address `contact`, action *Send to an email*, destination your personal email. Confirm the
+   destination from the email Cloudflare sends you.
+3. Cloudflare offers to add its DNS records: accept the **MX** and DKIM (`cf2024-1._domainkey`) records.
+   If there is an old MX for `@` (for example `mail.myritmio.com`), delete it.
+4. **SPF: there must be only one** `v=spf1` TXT record on `@`. Do not add a second one; edit the existing
+   one to:
+   ```
+   v=spf1 ip4:45.10.163.167 include:_spf.mx.cloudflare.net -all
+   ```
+5. Test: from another email address, write to contact@myritmio.com; it arrives in your personal inbox.
+   Reply from your personal inbox.
+
+Keep `api` and `mail` as **DNS only** (grey cloud). For `@` and `www` the proxy can be on or off; with the
+proxy on, set SSL/TLS mode to **Full (strict)** in Cloudflare.
