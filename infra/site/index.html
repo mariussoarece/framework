@@ -28,7 +28,10 @@
   .btn { display: inline-block; padding: 13px 22px; border-radius: 12px; font-weight: 600; text-decoration: none; margin: 0 10px 10px 0; }
   .btn.primary { background: var(--accent); color: #fff; }
   .btn.ghost { border: 1.5px solid var(--accent); }
-  .soon { font-size: 14px; color: var(--muted); }
+  .stores { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 0; }
+  .store { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 12px;
+           background: #0F1B2D; color: #fff; text-decoration: none; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .store { background: #FFFFFF; color: #0F1B2D; } }
   h2 { font-size: 28px; letter-spacing: -0.02em; margin: 56px 0 18px; }
   .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
   .card { background: var(--card); border-radius: 18px; padding: 20px; box-shadow: 0 4px 18px rgba(15, 27, 45, .06); }
@@ -57,7 +60,7 @@
            fitness, martial arts and any studio that moves.</p>
         <a class="btn primary" href="/become-owner/">Open your studio</a>
         <a class="btn ghost" href="#support">Support</a>
-        <p class="soon">Coming soon to the App Store and Google Play.</p>
+        <p class="stores"><a class="store" data-store="ios" href="#">App Store</a><a class="store" data-store="android" href="#">Google Play</a></p>
       </div>
       <img class="icon" src="/app-icon.png" alt="MyRitmio app icon" width="300" height="300">
     </section>
@@ -100,7 +103,7 @@
            kinetoterapie, fitness, arte marțiale și orice studio în mișcare.</p>
         <a class="btn primary" href="/become-owner/?lang=ro">Deschide-ți studioul</a>
         <a class="btn ghost" href="#suport">Suport</a>
-        <p class="soon">În curând în App Store și Google Play.</p>
+        <p class="stores"><a class="store" data-store="ios" href="#">App Store</a><a class="store" data-store="android" href="#">Google Play</a></p>
       </div>
       <img class="icon" src="/app-icon.png" alt="Iconul aplicației MyRitmio" width="300" height="300">
     </section>
@@ -142,6 +145,12 @@
   </footer>
 </div>
 <script>
+  // Store links. APP_STORE_ID: the number from App Store Connect → the app → App Information → Apple ID.
+  var APP_STORE_ID = '';
+  var IOS_URL = APP_STORE_ID ? 'https://apps.apple.com/app/id' + APP_STORE_ID : 'https://apps.apple.com/search?term=MyRitmio';
+  var ANDROID_URL = 'https://play.google.com/store/apps/details?id=com.myritmio.app';
+  document.querySelectorAll('[data-store="ios"]').forEach(function (a) { a.href = IOS_URL; });
+  document.querySelectorAll('[data-store="android"]').forEach(function (a) { a.href = ANDROID_URL; });
   var q = new URLSearchParams(location.search).get('lang');
   var lang = q === 'ro' || q === 'en' ? q : ((navigator.language || '').toLowerCase().indexOf('ro') === 0 ? 'ro' : 'en');
   document.documentElement.lang = lang;
