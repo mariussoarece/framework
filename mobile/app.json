@@ -17,14 +17,14 @@
     "android": {
       "package": "com.yogabythesofa.app",
       "googleServicesFile": "./google-services.json",
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundImage": "./assets/images/adaptive-background.png",
         "monochromeImage": "./assets/images/adaptive-monochrome.png"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "locales": {
       "en": "./locales/en.json",
@@ -37,7 +37,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow access to your photos to add pictures and videos to your workouts and home page."
+          "photosPermission": "Allow access to your photos to add pictures and videos to your workouts and home page.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       "expo-video",
