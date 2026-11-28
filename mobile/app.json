@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.yogabythesofa.app",
+      "bundleIdentifier": "com.myritmio.app",
       "supportsTablet": true,
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
@@ -15,7 +15,7 @@
       }
     },
     "android": {
-      "package": "com.yogabythesofa.app",
+      "package": "com.myritmio.app",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
