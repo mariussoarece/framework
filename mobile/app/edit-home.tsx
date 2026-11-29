@@ -12,9 +12,8 @@ import { FRONT_SIZES, frontSize, type FrontSize } from '../src/lib/frontImage';
 import { useSession } from '../src/lib/session';
 import { uploadAsset, type MediaRow, type PickedAsset } from '../src/lib/upload';
 import type { HomeButton } from '../src/lib/types';
-import { DEFAULT_THEME, ICONS, iconFor, THEMES, themeFor } from '../src/theme/themes';
+import { BUTTON_COLORS, DEFAULT_THEME, ICONS, iconFor, onButtonColor, THEMES, themeFor } from '../src/theme/themes';
 
-const COLORS = ['#4F7D6B', '#1F6FA8', '#D9643A', '#C62828', '#7B4FA0', '#111111', '#B8860B', '#2E7D32'];
 
 type ImageSlot = { mediaId: string | null; picked: PickedAsset | null };
 
@@ -31,7 +30,8 @@ export default function EditHome() {
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const editor = useRichEditor(home?.description);
-  const theme = themeFor(themeKey);
+  // The edit form keeps its own (cream) colors, whatever theme is chosen for the home page.
+  const theme = DEFAULT_THEME;
 
   useEffect(() => {
     mediaStatus([home?.background_media_id, home?.foreground_media_id].filter(Boolean) as string[])
@@ -143,9 +143,11 @@ export default function EditHome() {
       <Text style={styles.label}>{t('edit.buttons')}</Text>
       {btns.map((b, i) => (
         <View key={b.id} style={[styles.card, { borderColor: theme.border }]}>
-          <View style={[styles.preview, { backgroundColor: b.color }]}>
-            <Ionicons name={iconFor(b.icon) as never} size={24} color="#FFFFFF" />
-            <Text style={styles.previewText} numberOfLines={1}>{b.label || ' '}</Text>
+          <View style={[styles.preview, { backgroundColor: themeFor(themeKey).background }]}>
+            <View style={[styles.previewButton, { backgroundColor: b.color }]}>
+              <Ionicons name={iconFor(b.icon) as never} size={24} color={onButtonColor(b.color)} />
+              <Text style={[styles.previewText, { color: onButtonColor(b.color) }]} numberOfLines={1}>{b.label || ' '}</Text>
+            </View>
           </View>
           <Text style={styles.small}>{t('edit.label')}</Text>
           <TextInput value={b.label} maxLength={40} style={[styles.input, { borderColor: theme.border }]}
@@ -155,17 +157,19 @@ export default function EditHome() {
             {Object.keys(ICONS).map((k) => (
               <Pressable key={k} onPress={() => setBtns(btns.map((x, j) => (j === i ? { ...x, icon: k } : x)))}
                 accessibilityRole="radio" accessibilityState={{ selected: b.icon === k }}
-                style={[styles.iconChip, { borderColor: b.icon === k ? b.color : theme.border, borderWidth: b.icon === k ? 2 : 1 }]}>
+                style={[styles.iconChip, { borderColor: b.icon === k ? theme.text : theme.border, borderWidth: b.icon === k ? 2 : 1,
+                  backgroundColor: b.icon === k ? '#FFFFFF' : 'transparent' }]}>
                 <Ionicons name={iconFor(k) as never} size={22} color={theme.text} />
               </Pressable>
             ))}
           </View>
           <Text style={styles.small}>{t('edit.color')}</Text>
           <View style={styles.wrap}>
-            {COLORS.map((c) => (
+            {BUTTON_COLORS.map((c) => (
               <Pressable key={c} onPress={() => setBtns(btns.map((x, j) => (j === i ? { ...x, color: c } : x)))}
                 accessibilityRole="radio" accessibilityState={{ selected: b.color.toUpperCase() === c }}
-                style={[styles.color, { backgroundColor: c, borderWidth: b.color.toUpperCase() === c ? 3 : 0 }]} />
+                style={[styles.color, { backgroundColor: c, borderWidth: b.color.toUpperCase() === c ? 3 : StyleSheet.hairlineWidth,
+                  borderColor: b.color.toUpperCase() === c ? '#000000' : 'rgba(0,0,0,0.25)' }]} />
             ))}
           </View>
         </View>
@@ -185,9 +189,10 @@ const styles = StyleSheet.create({
   themeChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
   dot: { width: 14, height: 14, borderRadius: 7 },
   card: { borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 },
-  preview: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, minHeight: 56, paddingHorizontal: 16 },
-  previewText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700', flex: 1 },
+  preview: { borderRadius: 16, padding: 8 },
+  previewButton: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, minHeight: 56, paddingHorizontal: 16 },
+  previewText: { fontSize: 18, fontWeight: '700', flex: 1 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
   iconChip: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  color: { width: 36, height: 36, borderRadius: 18, borderColor: '#000000' },
+  color: { width: 36, height: 36, borderRadius: 18 },
 });

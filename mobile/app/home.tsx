@@ -12,7 +12,7 @@ import { useI18n } from '../src/i18n/I18nProvider';
 import { frontAspect, frontBox, frontSize } from '../src/lib/frontImage';
 import { useSession } from '../src/lib/session';
 import type { HomeButton } from '../src/lib/types';
-import { iconFor, themeFor } from '../src/theme/themes';
+import { iconFor, onButtonColor, themeFor } from '../src/theme/themes';
 
 export default function Home() {
   const { t } = useI18n();
@@ -92,9 +92,9 @@ export default function Home() {
             {buttons.map((b) => (
               <Pressable key={b.id} onPress={() => open(b)} accessibilityRole="button" accessibilityLabel={b.label}
                 style={({ pressed }) => [styles.bigButton, { backgroundColor: b.color, opacity: pressed ? 0.85 : 1 }]}>
-                <Ionicons name={iconFor(b.icon) as never} size={30} color="#FFFFFF" />
-                <Text style={styles.bigButtonText} numberOfLines={2}>{b.label}</Text>
-                <Ionicons name="chevron-forward" size={22} color="#FFFFFF" />
+                <Ionicons name={iconFor(b.icon) as never} size={30} color={onButtonColor(b.color)} />
+                <Text style={[styles.bigButtonText, { color: onButtonColor(b.color) }]} numberOfLines={2}>{b.label}</Text>
+                <Ionicons name="chevron-forward" size={22} color={onButtonColor(b.color)} />
               </Pressable>
             ))}
           </View>

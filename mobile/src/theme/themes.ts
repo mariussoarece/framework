@@ -37,6 +37,27 @@ export function themeFor(key: string | null | undefined): Theme {
   return THEMES.find((t) => t.key === key) ?? DEFAULT_THEME;
 }
 
+// Colors for the home page buttons. Light colors get dark text (white gets the MyRitmio blue).
+export const BUTTON_COLORS = [
+  '#2563EB', '#FFFFFF',                                 // MyRitmio blue and white
+  '#4F7D6B', '#8BC79A', '#1F6FA8', '#D9643A', '#C62828', '#111111', // the theme colors (Forest green included)
+  '#EC4899', '#FACC15', '#EF4444', '#F97316',           // vivid pink, yellow, red, orange
+  '#7B4FA0', '#B8860B', '#2E7D32',
+];
+
+function luminance(hex: string): number {
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return 0;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+// Text and icon color on a home button.
+export function onButtonColor(color: string): string {
+  if (color.toUpperCase() === '#FFFFFF') return '#2563EB';
+  return luminance(color) > 0.62 ? '#14213D' : '#FFFFFF';
+}
+
 // Button icons the owner can pick (stored as these keys) -> Ionicons names.
 export const ICONS: Record<string, string> = {
   calendar: 'calendar-outline',
