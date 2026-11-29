@@ -12,6 +12,11 @@ export type Theme = {
 };
 
 export const THEMES: Theme[] = [
+  // The MyRitmio logo: white icon with the blue line, and the blue icon with the white line.
+  { key: 'ritmio', name: 'MyRitmio', background: '#F5F8FC', surface: 'rgba(255,255,255,0.92)', text: '#0F1B2D',
+    muted: '#4A5A70', primary: '#2563EB', onPrimary: '#FFFFFF', border: '#D6E0EE' },
+  { key: 'ritmio_blue', name: 'MyRitmio Blue', background: '#2563EB', surface: 'rgba(255,255,255,0.14)', text: '#FFFFFF',
+    muted: '#D6E4FF', primary: '#FFFFFF', onPrimary: '#2563EB', border: 'rgba(255,255,255,0.32)' },
   { key: 'calm', name: 'Calm', background: '#F4F1EA', surface: 'rgba(255,255,255,0.88)', text: '#2E2A24',
     muted: '#6F675C', primary: '#4F7D6B', onPrimary: '#FFFFFF', border: '#DDD6C8' },
   { key: 'forest', name: 'Forest', background: '#1F3A2E', surface: 'rgba(23,43,34,0.85)', text: '#EEF3EE',
@@ -26,7 +31,7 @@ export const THEMES: Theme[] = [
     muted: '#666666', primary: '#111111', onPrimary: '#FFFFFF', border: '#E5E5E5' },
 ];
 
-export const DEFAULT_THEME = THEMES[0];
+export const DEFAULT_THEME = THEMES.find((t) => t.key === 'calm')!;
 
 export function themeFor(key: string | null | undefined): Theme {
   return THEMES.find((t) => t.key === key) ?? DEFAULT_THEME;
