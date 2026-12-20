@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyRitmio · Workouts and class booking for studios</title>
+<meta name="description" content="MyRitmio: your studio's own app for workouts, class booking, memberships and messages. For yoga, kinesiology, fitness and martial arts.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root { color-scheme: light dark; --accent: #2563EB; --ink: #0F1B2D; --muted: #4A5A70; --bg: #F5F8FC; --card: #FFFFFF; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #E6ECF5; --muted: #A3B1C6; --bg: #0B1424; --card: #13203A; --accent: #60A5FA; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.6; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 22px; letter-spacing: -0.02em;
+           color: var(--ink); text-decoration: none; }
+  .brand img { height: 28px; }
+  .lang { font-size: 14px; }
+  .hero { padding: 56px 0 40px; display: grid; gap: 40px; grid-template-columns: 1.2fr 1fr; align-items: center; }
+  .hero h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 18px; }
+  .hero p { font-size: 19px; color: var(--muted); margin: 0 0 26px; }
+  .hero .icon { width: 100%; max-width: 300px; justify-self: center; border-radius: 22%;
+                box-shadow: 0 24px 60px rgba(37, 99, 235, .25); height: auto; aspect-ratio: 1; }
+  .btn { display: inline-block; padding: 13px 22px; border-radius: 12px; font-weight: 600; text-decoration: none; margin: 0 10px 10px 0; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.ghost { border: 1.5px solid var(--accent); }
+  .stores { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 0; }
+  .store { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 12px;
+           background: #0F1B2D; color: #fff; text-decoration: none; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .store { background: #FFFFFF; color: #0F1B2D; } }
+  h2 { font-size: 28px; letter-spacing: -0.02em; margin: 56px 0 18px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .card { background: var(--card); border-radius: 18px; padding: 20px; box-shadow: 0 4px 18px rgba(15, 27, 45, .06); }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); }
+  ol.steps { padding-left: 22px; } ol.steps li { margin: 6px 0; }
+  footer { margin-top: 64px; padding: 26px 0 40px; border-top: 1px solid rgba(127, 127, 127, .25); font-size: 14px; color: var(--muted); }
+  footer a { margin-right: 16px; }
+  [data-lang] { display: none; }
+  @media (max-width: 760px) { .hero { grid-template-columns: 1fr; padding-top: 24px; } .hero .icon { max-width: 200px; order: -1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/"><img src="/logo-mark.svg" alt="">MyRitmio</a>
+    <span class="lang"><a href="?lang=en">English</a> · <a href="?lang=ro">Română</a></span>
+  </header>
+
+  <!-- ENGLISH -->
+  <main data-lang="en">
+    <section class="hero">
+      <div>
+        <h1>Your studio’s own app, ready in minutes</h1>
+        <p>Workouts with videos, class booking, memberships and messages for your clients. For yoga, kinesiology,
+           fitness, martial arts and any studio that moves.</p>
+        <a class="btn primary" href="/become-owner/">Open your studio</a>
+        <a class="btn ghost" href="#support">Support</a>
+        <p class="stores"><a class="store" data-store="ios" href="#">App Store</a><a class="store" data-store="android" href="#">Google Play</a></p>
+      </div>
+      <img class="icon" src="/app-icon.png" alt="MyRitmio app icon" width="300" height="300">
+    </section>
+
+    <h2>For studio owners</h2>
+    <div class="grid">
+      <div class="card"><h3>Your own home page</h3><p>Your name, pictures and buttons. Clients see your studio, not ours.</p></div>
+      <div class="card"><h3>Workouts with videos</h3><p>Organize them in sections, with pictures, descriptions, what to avoid and warnings.</p></div>
+      <div class="card"><h3>Classes and booking</h3><p>Weekly schedule, places per class, approve bookings one by one or all at once.</p></div>
+      <div class="card"><h3>Memberships</h3><p>Plans with a number of classes or unlimited, valid for a number of days. Classes are counted automatically.</p></div>
+      <div class="card"><h3>Messages and reminders</h3><p>Send news to all your clients. They get a reminder one hour before each class.</p></div>
+      <div class="card"><h3>Your clients</h3><p>See who joined, their contact details and how many classes they booked.</p></div>
+    </div>
+
+    <h2>For clients</h2>
+    <div class="grid">
+      <div class="card"><h3>Join with a code</h3><p>Your studio gives you a code. Enter it in the app and you are in.</p></div>
+      <div class="card"><h3>Book in two taps</h3><p>See the classes of the week, their price and details, and book.</p></div>
+      <div class="card"><h3>Train at home</h3><p>Watch your studio’s workouts whenever you want.</p></div>
+    </div>
+
+    <h2 id="support">Support</h2>
+    <div class="card">
+      <p>Write to us at <a href="mailto:contact@myritmio.com">contact@myritmio.com</a>. We usually answer within two working days.</p>
+      <ol class="steps">
+        <li><b>Forgot your password?</b> In the app, on the sign-in screen, tap <i>Forgot password</i>.</li>
+        <li><b>Questions about a class, a price or a membership?</b> Ask your studio; it runs its classes.</li>
+        <li><b>Delete your account:</b> in the app, <i>Settings → Delete my account</i>. Your data is deleted.</li>
+        <li><b>Want your own studio?</b> See <a href="/become-owner/">Become an owner</a>.</li>
+      </ol>
+    </div>
+  </main>
+
+  <!-- ROMÂNĂ -->
+  <main data-lang="ro">
+    <section class="hero">
+      <div>
+        <h1>Aplicația studioului tău, gata în câteva minute</h1>
+        <p>Antrenamente cu video, rezervări la ore, abonamente și mesaje pentru clienții tăi. Pentru yoga,
+           kinetoterapie, fitness, arte marțiale și orice studio în mișcare.</p>
+        <a class="btn primary" href="/become-owner/?lang=ro">Deschide-ți studioul</a>
+        <a class="btn ghost" href="#suport">Suport</a>
+        <p class="stores"><a class="store" data-store="ios" href="#">App Store</a><a class="store" data-store="android" href="#">Google Play</a></p>
+      </div>
+      <img class="icon" src="/app-icon.png" alt="Iconul aplicației MyRitmio" width="300" height="300">
+    </section>
+
+    <h2>Pentru proprietarii de studiouri</h2>
+    <div class="grid">
+      <div class="card"><h3>Pagina ta principală</h3><p>Numele, pozele și butoanele tale. Clienții îți văd studioul, nu pe al nostru.</p></div>
+      <div class="card"><h3>Antrenamente cu video</h3><p>Organizate pe secțiuni, cu poze, descriere, ce trebuie evitat și avertismente.</p></div>
+      <div class="card"><h3>Ore și rezervări</h3><p>Program săptămânal, locuri pe oră, aprobi rezervările pe rând sau pe toate deodată.</p></div>
+      <div class="card"><h3>Abonamente</h3><p>Planuri cu un număr de ore sau nelimitate, valabile un număr de zile. Orele se numără automat.</p></div>
+      <div class="card"><h3>Mesaje și remindere</h3><p>Trimite noutăți tuturor clienților. Ei primesc un reminder cu o oră înainte de fiecare oră.</p></div>
+      <div class="card"><h3>Clienții tăi</h3><p>Vezi cine s-a înscris, datele de contact și câte ore a rezervat fiecare.</p></div>
+    </div>
+
+    <h2>Pentru clienți</h2>
+    <div class="grid">
+      <div class="card"><h3>Intri cu un cod</h3><p>Studioul îți dă un cod. Îl introduci în aplicație și gata.</p></div>
+      <div class="card"><h3>Rezervi din două atingeri</h3><p>Vezi orele săptămânii, prețul și detaliile lor, și rezervi.</p></div>
+      <div class="card"><h3>Te antrenezi acasă</h3><p>Urmărești antrenamentele studioului tău oricând vrei.</p></div>
+    </div>
+
+    <h2 id="suport">Suport</h2>
+    <div class="card">
+      <p>Scrie-ne la <a href="mailto:contact@myritmio.com">contact@myritmio.com</a>. De obicei răspundem în două zile lucrătoare.</p>
+      <ol class="steps">
+        <li><b>Ai uitat parola?</b> În aplicație, pe ecranul de autentificare, apasă <i>Ai uitat parola</i>.</li>
+        <li><b>Întrebări despre o oră, un preț sau un abonament?</b> Întreabă studioul; el își organizează orele.</li>
+        <li><b>Ștergerea contului:</b> în aplicație, <i>Setări → Șterge-mi contul</i>. Datele tale se șterg.</li>
+        <li><b>Vrei propriul studio?</b> Vezi <a href="/become-owner/?lang=ro">Devino proprietar</a>.</li>
+      </ol>
+    </div>
+  </main>
+
+  <footer>
+    <a href="/privacy/" data-legal="privacy">Privacy policy</a>
+    <a href="/terms/" data-legal="terms">Terms of use</a>
+    <a href="mailto:contact@myritmio.com">contact@myritmio.com</a>
+    <p>© 2026 MyRitmio</p>
+  </footer>
+</div>
+<script>
+  // Store links. APP_STORE_ID: the number from App Store Connect → the app → App Information → Apple ID.
+  var APP_STORE_ID = '';
+  var IOS_URL = APP_STORE_ID ? 'https://apps.apple.com/app/id' + APP_STORE_ID : 'https://apps.apple.com/search?term=MyRitmio';
+  var ANDROID_URL = 'https://play.google.com/store/apps/details?id=com.myritmio.app';
+  document.querySelectorAll('[data-store="ios"]').forEach(function (a) { a.href = IOS_URL; });
+  document.querySelectorAll('[data-store="android"]').forEach(function (a) { a.href = ANDROID_URL; });
+  var q = new URLSearchParams(location.search).get('lang');
+  var lang = q === 'ro' || q === 'en' ? q : ((navigator.language || '').toLowerCase().indexOf('ro') === 0 ? 'ro' : 'en');
+  document.documentElement.lang = lang;
+  document.querySelector('main[data-lang="' + lang + '"]').style.display = 'block';
+  if (lang === 'ro') {
+    var p = document.querySelector('[data-legal="privacy"]'), t = document.querySelector('[data-legal="terms"]');
+    p.textContent = 'Politica de confidențialitate'; p.href = '/privacy/?lang=ro';
+    t.textContent = 'Termeni de utilizare'; t.href = '/terms/?lang=ro';
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+infra/.env
+node_modules/
+.expo/
+dist/
+*.dump
+.DS_Store
+infra/secrets/*
+!infra/secrets/README.md
+mobile/.env
+mobile/ios/
+mobile/android/
