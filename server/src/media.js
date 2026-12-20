@@ -93,7 +93,11 @@ export async function mediaUrls(ctx, user, id) {
   const m = await ctx.db.as(user.token).one('media', `id=${eq(id)}`);
   if (!m) throw new HttpError(404, 'media_not_found');
   if (m.status !== 'published') return { id: m.id, kind: m.kind, status: m.status };
-  const out = { id: m.id, kind: m.kind, status: m.status, width: m.width, height: m.height };
+  // Opening a workout video starts a client's first-use membership (migration 025).
+  if (m.kind === 'video' && user.profile?.role === 'client') {
+    await ctx.db.as(user.token).rpc('use_media', { p_media: m.id }).catch(() => {});
+  }
+  const out ={ id: m.id, kind: m.kind, status: m.status, width: m.width, height: m.height };
   if (m.image_path) Object.assign(out, { image: signMediaUrl(ctx.cfg, m.image_path) });
   if (m.file_720) out.video_720 = signMediaUrl(ctx.cfg, m.file_720);
   if (m.file_1080) out.video_1080 = signMediaUrl(ctx.cfg, m.file_1080);
