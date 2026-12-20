@@ -33,6 +33,12 @@ Full specification: *MyRitmio Platform — App Specification* (Claude doc).
 | `cancel_booking(p_booking)` | client or owner | Cancels |
 | `review_media(p_media, p_approve, p_reason)` | super admin | Approves or rejects an upload |
 | `set_default_organization(p_org)` | super admin | Moves the default flag |
+| `save_membership_plan(..., p_start_mode, p_all_sections)` | owner | Plan: classes, days, price; period starts on approval or at first use; all sections or chosen ones |
+| `set_plan_sections(p_plan, p_sections)` | owner | Sections (workouts) a plan unlocks; those sections become locked |
+| `request_membership(p_plan)` | client | Asks for a plan (several plans allowed; asking again while one runs = renewal) |
+| `decide_membership(p_id, p_accept, p_payment_method, p_payment_note)` | owner | Payment received: activates the membership |
+| `locked_sections()` | client | Sections locked for me and the plans that unlock them |
+| `use_section(p_section)` / `use_media(p_media)` | client | Starts a first-use membership (the server calls `use_media` when a video is opened) |
 
 ## Server API (`/api`, see [server/README.md](server/README.md))
 
@@ -55,6 +61,8 @@ createdb app_test
 DB_URL=postgresql://localhost/app_test ./infra/scripts/migrate.sh
 psql postgresql://localhost/app_test -v ON_ERROR_STOP=1 -f db/tests/security_test.sql
 # ends with: All tests passed.
+psql postgresql://localhost/app_test -v ON_ERROR_STOP=1 -f db/tests/workout_plans_test.sql
+# ends with: Workout plan tests passed.
 ```
 
 ## Run the server tests
