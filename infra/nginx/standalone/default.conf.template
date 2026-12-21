@@ -1,7 +1,8 @@
 # The nginx image fills in ${DOMAIN} and ${MEDIA_LINK_SECRET} from the environment.
 
-# The web app (https://myritmio.com/video/) may call /api/ from the browser.
-# /auth/v1 and /rest/v1 answer CORS themselves.
+# The web app (https://myritmio.com/video/) calls the sign-in service, the database API and /api/
+# from the browser. nginx answers the browser's CORS checks for all of them (the services' own
+# CORS answers are hidden, so each header is sent once). Phone apps send no Origin: nothing changes.
 map $http_origin $cors_origin {
     default                  "";
     "https://myritmio.com"     $http_origin;
@@ -36,12 +37,39 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
 
     # Login: sign-up, sign-in, tokens, Google/Apple callbacks
+    # CORS for the web app (see the map above)
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Credentials;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Expose-Headers;
+    proxy_hide_header Access-Control-Max-Age;
+    add_header Access-Control-Allow-Origin   $cors_origin always;
+    add_header Access-Control-Expose-Headers "Content-Range, Content-Location, Location, Range-Unit, X-Supabase-Api-Version" always;
+    add_header Vary Origin always;
+
     location /auth/v1/ {
+        if ($request_method = OPTIONS) {
+            add_header Access-Control-Allow-Origin  $cors_origin always;
+            add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS" always;
+            add_header Access-Control-Allow-Headers $http_access_control_request_headers always;
+            add_header Access-Control-Max-Age       86400 always;
+            add_header Vary Origin always;
+            return 204;
+        }
         proxy_pass http://auth:9999/;
     }
 
     # Database API (rows filtered by row-level security)
     location /rest/v1/ {
+        if ($request_method = OPTIONS) {
+            add_header Access-Control-Allow-Origin  $cors_origin always;
+            add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS" always;
+            add_header Access-Control-Allow-Headers $http_access_control_request_headers always;
+            add_header Access-Control-Max-Age       86400 always;
+            add_header Vary Origin always;
+            return 204;
+        }
         proxy_pass http://rest:3000/;
     }
 
@@ -49,14 +77,12 @@ server {
     location /api/ {
         if ($request_method = OPTIONS) {
             add_header Access-Control-Allow-Origin  $cors_origin always;
-            add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" always;
-            add_header Access-Control-Allow-Headers "*" always;
+            add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS" always;
+            add_header Access-Control-Allow-Headers $http_access_control_request_headers always;
             add_header Access-Control-Max-Age       86400 always;
             add_header Vary Origin always;
             return 204;
         }
-        add_header Access-Control-Allow-Origin $cors_origin always;
-        add_header Vary Origin always;
         proxy_pass http://api:8080;
         proxy_request_buffering off;   # stream big uploads straight to the server
         proxy_read_timeout 600s;
