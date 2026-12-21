@@ -10,6 +10,7 @@ export type Section = {
   name: string;
   cover_media_id: string | null;
   position: number;
+  requires_plan: boolean;   // locked: only clients with a membership that includes it (migration 025)
 };
 
 export type Workout = {
@@ -43,17 +44,18 @@ export async function getSection(id: string): Promise<Section | null> {
 
 export async function saveSection(
   orgId: string,
-  input: { id?: string; name: string; cover_media_id: string | null },
+  input: { id?: string; name: string; cover_media_id: string | null; requires_plan?: boolean },
 ): Promise<Section> {
+  const lock = input.requires_plan === undefined ? {} : { requires_plan: input.requires_plan };
   if (input.id) {
     const rows = check(await supabase.from('sections')
-      .update({ name: input.name, cover_media_id: input.cover_media_id }).eq('id', input.id).select());
+      .update({ name: input.name, cover_media_id: input.cover_media_id, ...lock }).eq('id', input.id).select());
     return (rows as Section[])[0];
   }
   const existing = await listSections();
   const position = existing.reduce((m, s) => Math.max(m, s.position), -1) + 1;
   return check(await supabase.from('sections')
-    .insert({ organization_id: orgId, name: input.name, cover_media_id: input.cover_media_id, position })
+    .insert({ organization_id: orgId, name: input.name, cover_media_id: input.cover_media_id, position, ...lock })
     .select().single());
 }
 
@@ -457,7 +459,11 @@ export async function myClients(): Promise<ClientRow[]> {
 export type MembershipPlan = {
   id: string; organization_id: string; name: string; description: string | null;
   price_cents: number; currency: string; classes: number | null; valid_days: number; active: boolean;
+  start_mode: StartMode; all_sections: boolean;
 };
+export type StartMode = 'on_approval' | 'on_first_use';
+export type PaymentMethod = 'cash' | 'payment_link' | 'bank_transfer' | 'other';
+export const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'payment_link', 'bank_transfer', 'other'];
 export type MembershipRow = {
   id: string; client_id: string; client_name: string; client_email: string | null; plan_id: string; name: string;
   status: 'pending' | 'active' | 'declined' | 'cancelled'; classes: number | null; valid_days: number; used: number;
@@ -467,6 +473,7 @@ export type MembershipRow = {
 export type PlanInput = {
   id?: string; name: string; description: string; price_cents: number; currency: string;
   classes: number | null; valid_days: number; active: boolean;
+  start_mode: StartMode; all_sections: boolean;
 };
 
 export async function listPlans(orgId: string): Promise<MembershipPlan[]> {
@@ -474,11 +481,39 @@ export async function listPlans(orgId: string): Promise<MembershipPlan[]> {
     .eq('organization_id', orgId).order('created_at')) as MembershipPlan[];
 }
 
-export async function savePlan(p: PlanInput): Promise<void> {
-  check(await supabase.rpc('save_membership_plan', {
+export async function savePlan(p: PlanInput): Promise<MembershipPlan> {
+  return check(await supabase.rpc('save_membership_plan', {
     p_id: p.id ?? null, p_name: p.name, p_description: p.description, p_price_cents: p.price_cents,
     p_currency: p.currency, p_classes: p.classes, p_valid_days: p.valid_days, p_active: p.active,
-  }));
+    p_start_mode: p.start_mode, p_all_sections: p.all_sections,
+  })) as MembershipPlan;
+}
+
+// Sections (workouts) each plan unlocks: plan id -> section ids (migration 025).
+export async function listPlanSections(): Promise<Record<string, string[]>> {
+  const rows = check(await supabase.from('plan_sections').select('plan_id, section_id')) as
+    { plan_id: string; section_id: string }[];
+  const out: Record<string, string[]> = {};
+  for (const r of rows) (out[r.plan_id] ??= []).push(r.section_id);
+  return out;
+}
+
+export async function setPlanSections(planId: string, sectionIds: string[]): Promise<void> {
+  check(await supabase.rpc('set_plan_sections', { p_plan: planId, p_sections: sectionIds }));
+}
+
+// Client: sections locked for me, with the plans that unlock each one.
+export type LockedSection = {
+  section_id: string; plan_id: string | null; plan_name: string | null; price_cents: number | null;
+  currency: string | null; classes: number | null; valid_days: number | null;
+};
+export async function lockedSections(): Promise<LockedSection[]> {
+  return check(await supabase.rpc('locked_sections')) as LockedSection[];
+}
+
+// Client opens a section: starts a "first use" membership that covers it.
+export async function startSectionAccess(sectionId: string): Promise<void> {
+  check(await supabase.rpc('use_section', { p_section: sectionId }));
 }
 
 // plan ids that cover a timetable entry
@@ -496,8 +531,8 @@ export async function requestMembership(planId: string): Promise<void> {
   check(await supabase.rpc('request_membership', { p_plan: planId }));
 }
 
-export async function decideMembership(id: string, accept: boolean): Promise<void> {
-  check(await supabase.rpc('decide_membership', { p_id: id, p_accept: accept }));
+export async function decideMembership(id: string, accept: boolean, method?: PaymentMethod): Promise<void> {
+  check(await supabase.rpc('decide_membership', { p_id: id, p_accept: accept, p_payment_method: method ?? null }));
 }
 
 export async function cancelMembership(id: string): Promise<void> {
@@ -506,6 +541,13 @@ export async function cancelMembership(id: string): Promise<void> {
 
 export async function listMemberships(clientId?: string): Promise<MembershipRow[]> {
   return check(await supabase.rpc('list_memberships', { p_client: clientId ?? null })) as MembershipRow[];
+}
+
+// How clients pay the owner (shown when they ask for a membership), and the cancel cut-off (owner).
+export async function savePaymentSettings(orgId: string, s: {
+  payment_link: string | null; payment_instructions: string | null; cancel_cutoff_hours: number;
+}): Promise<void> {
+  check(await supabase.from('organizations').update(s).eq('id', orgId));
 }
 
 // The organization's time zone (owner).

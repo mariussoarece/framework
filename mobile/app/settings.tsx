@@ -8,7 +8,7 @@ import { useI18n } from '../src/i18n/I18nProvider';
 import { LANGUAGES, type Language } from '../src/i18n/translate';
 import { api } from '../src/lib/api';
 import { OptionField } from '../src/components/pickers';
-import { setOrganizationTimezone } from '../src/lib/data';
+import { savePaymentSettings, setOrganizationTimezone } from '../src/lib/data';
 import { deviceTimeZone, TIME_ZONES } from '../src/lib/schedule';
 import { legalUrl } from '../src/lib/config';
 import { supabase } from '../src/lib/supabase';
@@ -46,6 +46,33 @@ export default function Settings() {
   async function changeTimezone(tz: string) {
     if (!org || tz === org.timezone) return;
     try { await setOrganizationTimezone(org.id, tz); await refresh(); } catch (err) { Alert.alert(t('save.notSaved'), tError(err)); }
+  }
+
+  // owner: how clients pay (shown when they ask for a membership) and the cancel cut-off
+  const [payLink, setPayLink] = useState(org?.payment_link ?? '');
+  const [payText, setPayText] = useState(org?.payment_instructions ?? '');
+  const [cutoff, setCutoff] = useState(String(org?.cancel_cutoff_hours ?? 12));
+  const [savingPay, setSavingPay] = useState(false);
+  const payChanged = payLink.trim() !== (org?.payment_link ?? '') || payText.trim() !== (org?.payment_instructions ?? '')
+    || cutoff.trim() !== String(org?.cancel_cutoff_hours ?? 12);
+  async function savePayments() {
+    if (!org) return;
+    const link = payLink.trim();
+    const hours = Number(cutoff.trim());
+    if (link && !/^https:\/\/\S+$/.test(link)) return Alert.alert(t('save.notSaved'), t('settings.payLinkInvalid'));
+    if (!Number.isInteger(hours) || hours < 0 || hours > 168) return Alert.alert(t('save.notSaved'), t('settings.cutoffInvalid'));
+    setSavingPay(true);
+    try {
+      await savePaymentSettings(org.id, {
+        payment_link: link || null, payment_instructions: payText.trim() || null, cancel_cutoff_hours: hours,
+      });
+      await refresh();
+      Alert.alert(t('settings.detailsSaved'));
+    } catch (err) {
+      Alert.alert(t('save.notSaved'), tError(err));
+    } finally {
+      setSavingPay(false);
+    }
   }
 
   async function saveProfile(patch: Partial<{ language: Language; video_quality: VideoQuality }>) {
@@ -119,6 +146,19 @@ export default function Settings() {
         <OptionField label={t('settings.timezone')} value={Math.max(0, zones.indexOf(org.timezone))}
           options={zones.map((_, i) => i)} format={(i) => zones[i].replace(/_/g, ' ')}
           onChange={(i) => changeTimezone(zones[i])} />
+      ) : null}
+
+      {profile?.role === 'owner' && org ? (
+        <View style={{ gap: 8 }}>
+          <Muted style={{ fontWeight: '600' }}>{t('settings.payments')}</Muted>
+          <Field label={t('settings.payLink')} hint={t('settings.payLinkHint')} value={payLink} onChangeText={setPayLink}
+            maxLength={500} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://paypal.me/…" />
+          <Field label={t('settings.payInstructions')} hint={t('settings.payInstructionsHint')} value={payText}
+            onChangeText={setPayText} maxLength={1000} multiline style={{ minHeight: 90 }} />
+          <Field label={t('settings.cutoff')} hint={t('settings.cutoffHint')} value={cutoff} onChangeText={setCutoff}
+            maxLength={3} keyboardType="number-pad" />
+          {payChanged ? <Button label={t('settings.savePayments')} onPress={savePayments} busy={savingPay} /> : null}
+        </View>
       ) : null}
 
       <Muted style={{ fontWeight: '600' }}>{t('settings.language')}</Muted>

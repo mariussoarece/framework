@@ -23,6 +23,9 @@ export type Organization = {
   plan: Plan;
   status: 'trial' | 'active' | 'paused' | 'closed';
   trial_ends_at: string;
+  payment_link: string | null;          // migration 025
+  payment_instructions: string | null;
+  cancel_cutoff_hours: number;
 };
 
 export type HomeSettings = {

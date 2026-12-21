@@ -1,13 +1,17 @@
 // Main -> Section -> list of workouts. The owner sees "+ Add workout".
+// A locked section (migration 025) shows a client without a covering membership the plans that unlock it.
 import { ScreenBackground } from '../../src/components/ScreenBackground';
 import React, { useCallback, useState } from 'react';
 import { KeyboardScroll } from '../../src/components/KeyboardScroll';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Message, Muted } from '../../src/components/ui';
+import { Button, Message, Muted } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n/I18nProvider';
-import { getSection, listSectionWorkoutRows, saveWorkoutOrder, type WorkoutRow } from '../../src/lib/data';
+import {
+  getSection, listSectionWorkoutRows, lockedSections, saveWorkoutOrder, startSectionAccess, type LockedSection, type WorkoutRow,
+} from '../../src/lib/data';
+import { usePlanText } from '../../src/components/PlanCard';
 import { cached, remember } from '../../src/lib/listCache';
 import { prefetchWorkoutPage } from '../../src/lib/workoutPage';
 import { DragList } from '../../src/components/DragList';
@@ -33,6 +37,8 @@ export default function SectionScreen() {
   const [mediaKey, setMediaKey] = useState(0);   // bump to fetch pictures again (e.g. after approval)
   const [reordering, setReordering] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [lockedBy, setLockedBy] = useState<LockedSection[] | null>(null);   // client: plans that unlock it
+  const planText = usePlanText();
 
   async function reorder(next: Row[]) {
     setRows(next);                       // show the new order right away
@@ -50,12 +56,19 @@ export default function SectionScreen() {
       // name and list at the same time, the list with its pictures in one request
       const [section, list] = await Promise.all([getSection(id), listSectionWorkoutRows(id)]);
       navigation.setOptions({ title: section?.name ?? '' });
+      if (!isOwner && section?.requires_plan) {
+        const locked = (await lockedSections()).filter((x) => x.section_id === id);
+        setLockedBy(locked.length ? locked : null);
+        if (!locked.length) startSectionAccess(id).catch(() => {});   // starts a "first use" membership
+      } else {
+        setLockedBy(null);
+      }
       setRows(remember(cacheKey, list));
       setError(null);
     } catch (err) {
       setError(tError(err));
     }
-  }, [id, cacheKey, navigation, tError]);
+  }, [id, cacheKey, isOwner, navigation, tError]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -76,7 +89,22 @@ export default function SectionScreen() {
             onPress={() => router.push({ pathname: '/workout-edit', params: { section: id } })} />
         ) : null}
 
-        {rows && !rows.length ? <Muted theme={theme}>{t('workouts.empty')}</Muted> : null}
+        {lockedBy ? (
+          <View style={[styles.locked, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Ionicons name="lock-closed" size={28} color={theme.text} />
+            <Text style={[styles.name, { color: theme.text }]}>{t('sections.lockedTitle')}</Text>
+            {lockedBy.filter((x) => x.plan_id).map((x) => (
+              <Text key={x.plan_id!} style={{ color: theme.text, fontSize: 15 }}>
+                {x.plan_name} · {planText.summary(x.classes, x.valid_days ?? 0)}
+              </Text>
+            ))}
+            {lockedBy.some((x) => x.plan_id)
+              ? <Button theme={theme} label={t('sections.seeMemberships')} onPress={() => router.push('/memberships')} />
+              : <Muted theme={theme}>{t('sections.askOwner')}</Muted>}
+          </View>
+        ) : null}
+
+        {rows && !rows.length && !lockedBy ? <Muted theme={theme}>{t('workouts.empty')}</Muted> : null}
 
         {isOwner && rows && rows.length > 1 ? (
           <Pressable onPress={() => setReordering(!reordering)} accessibilityRole="button"
@@ -148,5 +176,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderRadius: 12, paddingVertical: 10, alignSelf: 'flex-end', paddingHorizontal: 16,
   },
   dragRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  locked: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 8, alignItems: 'flex-start' },
   dragThumb: { width: 44, height: 44, borderRadius: 10 },
 });

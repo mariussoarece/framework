@@ -1,16 +1,18 @@
-// Memberships (like gym passes), paid at the location.
-//  Owner:  requests to approve, the plans offered (add / edit / stop offering), active memberships.
-//  Client: their memberships (what is left, until when) and the plans they can ask for.
+// Memberships (like gym passes), paid to the owner (at the location, by their payment link, ...).
+//  Owner:  requests to approve (with how the client paid), the plans offered (classes, days, price,
+//          which workouts they unlock, when the period starts), active memberships.
+//  Client: their memberships (what is left, until when), how to pay, and the plans they can ask for.
 import React, { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Button, Choice, Field, Message, Muted, Screen } from '../src/components/ui';
 import { OptionField } from '../src/components/pickers';
 import { Card, CardTitle, usePlanText } from '../src/components/PlanCard';
 import { useI18n } from '../src/i18n/I18nProvider';
 import {
-  cancelMembership, decideMembership, listMemberships, listPlans, requestMembership, savePlan,
-  type MembershipPlan, type MembershipRow,
+  cancelMembership, decideMembership, listMemberships, listPlans, listPlanSections, listSections, requestMembership,
+  savePlan, setPlanSections, PAYMENT_METHODS,
+  type MembershipPlan, type MembershipRow, type PaymentMethod, type Section, type StartMode,
 } from '../src/lib/data';
 import { positiveInt } from '../src/lib/format';
 import { refreshBadge } from '../src/lib/push';
@@ -21,6 +23,7 @@ import { themeFor } from '../src/theme/themes';
 type PlanForm = {
   id?: string; name: string; description: string; price: string; currency: string;
   unlimited: boolean; classes: string; days: string; active: boolean;
+  allSections: boolean; sections: string[]; startMode: StartMode;
 };
 
 export default function Memberships() {
@@ -34,16 +37,24 @@ export default function Memberships() {
   const [form, setForm] = useState<PlanForm | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [planSections, setPlanSectionsMap] = useState<Record<string, string[]>>({});
+  // owner approving a request: which one, and how the client paid
+  const [approving, setApproving] = useState<{ id: string; method: PaymentMethod } | null>(null);
 
   const load = useCallback(async () => {
     if (!profile?.organization_id) return;
     try {
-      const [p, m] = await Promise.all([listPlans(profile.organization_id), listMemberships()]);
-      setPlans(p); setRows(m);
+      const [p, m, s, ps] = await Promise.all([
+        listPlans(profile.organization_id), listMemberships(),
+        isOwner ? listSections() : Promise.resolve([] as Section[]),
+        isOwner ? listPlanSections() : Promise.resolve({} as Record<string, string[]>),
+      ]);
+      setPlans(p); setRows(m); setSections(s); setPlanSectionsMap(ps);
     } catch (err) {
       setError(tError(err));
     }
-  }, [profile?.organization_id, tError]);
+  }, [profile?.organization_id, isOwner, tError]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function act(key: string, fn: () => Promise<void>) {
@@ -58,12 +69,24 @@ export default function Memberships() {
   const newForm = (): PlanForm => ({
     name: '', description: '', price: '', currency: plans[plans.length - 1]?.currency ?? (language === 'ro' ? 'RON' : 'EUR'),
     unlimited: false, classes: '8', days: '30', active: true,
+    allSections: false, sections: [], startMode: 'on_approval',
   });
   const editForm = (p: MembershipPlan): PlanForm => ({
     id: p.id, name: p.name, description: p.description ?? '',
     price: p.price_cents ? (p.price_cents / 100).toFixed(p.price_cents % 100 ? 2 : 0) : '',
     currency: p.currency, unlimited: p.classes === null, classes: String(p.classes ?? 8), days: String(p.valid_days),
     active: p.active,
+    allSections: p.all_sections, sections: planSections[p.id] ?? [], startMode: p.start_mode,
+  });
+
+  // "Unlocks: Shoulders, Legs" / "Unlocks all workouts" / "" (classes only)
+  const unlocksText = (p: MembershipPlan) => {
+    if (p.all_sections) return t('memberships.unlocksAll');
+    const names = (planSections[p.id] ?? []).map((id) => sections.find((s) => s.id === id)?.name).filter(Boolean);
+    return names.length ? t('memberships.unlocksSome', { names: names.join(', ') }) : '';
+  };
+  const toggleSection = (id: string) => form && setForm({
+    ...form, sections: form.sections.includes(id) ? form.sections.filter((x) => x !== id) : [...form.sections, id],
   });
 
   async function saveForm() {
@@ -76,18 +99,18 @@ export default function Memberships() {
       return Alert.alert(t('save.notSaved'), t('workout.invalidNumbers'));
     }
     await act('form', async () => {
-      await savePlan({
+      const saved = await savePlan({
         id: form.id, name: form.name.trim(), description: form.description.trim(), price_cents: price,
         currency: form.currency, classes, valid_days: days, active: form.active,
+        start_mode: form.startMode, all_sections: form.allSections,
       });
+      // the workouts it unlocks (those sections become locked for clients without it)
+      await setPlanSections(saved.id, form.allSections ? [] : form.sections);
       setForm(null);
     });
   }
 
   const pending = rows.filter((m) => m.status === 'pending');
-  // a client can have one membership at a time (waiting, or active with classes left)
-  const blocking = !isOwner && rows.some((m) => m.status === 'pending'
-    || (m.status === 'active' && !m.expired && (m.remaining === null || m.remaining > 0)));
   const current = rows.filter((m) => m.status === 'active' && !m.expired);
   const past = rows.filter((m) => m.status !== 'pending' && !(m.status === 'active' && !m.expired));
   const statusBadge = (m: MembershipRow): [string, 'ok' | 'wait' | 'off'] =>
@@ -112,16 +135,38 @@ export default function Memberships() {
               <CardTitle theme={theme} text={m.client_name} badge={t('memberships.status.pending')} badgeKind="wait" />
               <Text style={{ color: theme.text, fontSize: 15 }}>{m.name} · {text.summary(m.classes, m.valid_days ?? 0)}</Text>
               <Muted theme={theme}>{text.price(m.price_cents, m.currency)}</Muted>
-              <View style={styles.pair}>
-                <View style={{ flex: 1 }}>
-                  <Button theme={theme} kind="secondary" label={t('memberships.decline')} busy={busy === `d${m.id}`}
-                    onPress={() => act(`d${m.id}`, () => decideMembership(m.id, false))} />
+              {approving?.id === m.id ? (
+                <>
+                  <Muted theme={theme} style={{ fontWeight: '600' }}>{t('memberships.paidHow')}</Muted>
+                  {PAYMENT_METHODS.map((pm) => (
+                    <Choice key={pm} theme={theme} title={t(`memberships.method.${pm}` as never)}
+                      selected={approving.method === pm} onPress={() => setApproving({ id: m.id, method: pm })} />
+                  ))}
+                  <View style={styles.pair}>
+                    <View style={{ flex: 1 }}>
+                      <Button theme={theme} kind="secondary" label={t('common.cancel')} onPress={() => setApproving(null)} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Button theme={theme} label={t('memberships.confirmPayment')} busy={busy === `a${m.id}`}
+                        onPress={() => act(`a${m.id}`, async () => {
+                          await decideMembership(m.id, true, approving.method);
+                          setApproving(null);
+                        })} />
+                    </View>
+                  </View>
+                </>
+              ) : (
+                <View style={styles.pair}>
+                  <View style={{ flex: 1 }}>
+                    <Button theme={theme} kind="secondary" label={t('memberships.decline')} busy={busy === `d${m.id}`}
+                      onPress={() => act(`d${m.id}`, () => decideMembership(m.id, false))} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Button theme={theme} label={t('memberships.approve')}
+                      onPress={() => setApproving({ id: m.id, method: 'cash' })} />
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Button theme={theme} label={t('memberships.approve')} busy={busy === `a${m.id}`}
-                    onPress={() => act(`a${m.id}`, () => decideMembership(m.id, true))} />
-                </View>
-              </View>
+              )}
             </Card>
           ))}
 
@@ -132,6 +177,8 @@ export default function Memberships() {
               <CardTitle theme={theme} text={p.name} badge={p.active ? undefined : t('memberships.notOffered')} badgeKind="off" />
               <Text style={{ color: theme.text, fontSize: 15 }}>{text.summary(p.classes, p.valid_days)}</Text>
               {p.price_cents ? <Muted theme={theme}>{text.price(p.price_cents, p.currency)}</Muted> : null}
+              {unlocksText(p) ? <Text style={{ color: theme.text }}>{unlocksText(p)}</Text> : null}
+              {p.start_mode === 'on_first_use' ? <Muted theme={theme}>{t('memberships.startsOnFirstUse')}</Muted> : null}
               {p.description ? <Text style={{ color: theme.text }}>{p.description}</Text> : null}
               <Button theme={theme} kind="secondary" label={t('common.edit')} onPress={() => setForm(editForm(p))} />
             </Card>
@@ -167,6 +214,22 @@ export default function Memberships() {
                   options={CURRENCIES.map((_, i) => i)} format={(i) => CURRENCIES[i]}
                   onChange={(i) => setForm({ ...form, currency: CURRENCIES[i] })} />
               </View>
+              <Muted theme={theme} style={{ fontWeight: '600' }}>{t('memberships.unlocks')}</Muted>
+              <Choice theme={theme} title={t('memberships.noWorkouts')}
+                selected={!form.allSections && !form.sections.length}
+                onPress={() => setForm({ ...form, allSections: false, sections: [] })} />
+              <Choice theme={theme} title={t('memberships.allWorkouts')} selected={form.allSections}
+                onPress={() => setForm({ ...form, allSections: true, sections: [] })} />
+              {!form.allSections ? sections.map((sec) => (
+                <Choice key={sec.id} theme={theme} title={sec.name} selected={form.sections.includes(sec.id)}
+                  onPress={() => toggleSection(sec.id)} />
+              )) : null}
+              <Muted theme={theme}>{t('memberships.unlocksHint')}</Muted>
+              <Muted theme={theme} style={{ fontWeight: '600' }}>{t('memberships.startsTitle')}</Muted>
+              <Choice theme={theme} title={t('memberships.startsOnApproval')} selected={form.startMode === 'on_approval'}
+                onPress={() => setForm({ ...form, startMode: 'on_approval' })} />
+              <Choice theme={theme} title={t('memberships.startsOnFirstUse')} hint={t('memberships.startsOnFirstUseHint')}
+                selected={form.startMode === 'on_first_use'} onPress={() => setForm({ ...form, startMode: 'on_first_use' })} />
               <Field theme={theme} label={t('memberships.description')} value={form.description} multiline
                 onChangeText={(v) => setForm({ ...form, description: v })} maxLength={500} style={{ minHeight: 90 }} />
               {form.id ? (
@@ -208,10 +271,15 @@ export default function Memberships() {
             return (
               <Card key={m.id} theme={theme}>
                 <CardTitle theme={theme} text={m.name} badge={badge} badgeKind={kind} />
-                {m.status === 'active' ? <Text style={{ color: theme.text, fontSize: 15 }}>{text.left(m)}</Text> : null}
+                {m.status === 'active' && m.starts_on ? <Text style={{ color: theme.text, fontSize: 15 }}>{text.left(m)}</Text> : null}
+                {m.status === 'active' && !m.starts_on ? <Muted theme={theme}>{t('memberships.notStarted')}</Muted> : null}
                 {m.status === 'pending' ? (
                   <>
                     <Muted theme={theme}>{t('memberships.waiting')}</Muted>
+                    {org?.payment_instructions ? <Text style={{ color: theme.text }}>{org.payment_instructions}</Text> : null}
+                    {org?.payment_link ? (
+                      <Button theme={theme} label={t('memberships.payLink')} onPress={() => Linking.openURL(org.payment_link!)} />
+                    ) : null}
                     <Button theme={theme} kind="secondary" label={t('memberships.withdraw')} busy={busy === `c${m.id}`}
                       onPress={() => act(`c${m.id}`, () => cancelMembership(m.id))} />
                   </>
@@ -221,7 +289,6 @@ export default function Memberships() {
           })}
 
           {h(t('memberships.available'))}
-          {blocking && plans.some((p) => p.active) ? <Muted theme={theme}>{t('memberships.oneAtATime')}</Muted> : null}
           {!plans.filter((p) => p.active).length ? <Muted theme={theme}>{t('memberships.noneOffered')}</Muted> : null}
           {plans.filter((p) => p.active).map((p) => {
             const asked = pending.some((m) => m.plan_id === p.id);
@@ -231,7 +298,7 @@ export default function Memberships() {
                 <Text style={{ color: theme.text, fontSize: 15 }}>{text.summary(p.classes, p.valid_days)}</Text>
                 {p.price_cents ? <Muted theme={theme}>{text.price(p.price_cents, p.currency)}</Muted> : null}
                 {p.description ? <Text style={{ color: theme.text }}>{p.description}</Text> : null}
-                <Button theme={theme} label={asked ? t('memberships.requested') : t('memberships.want')} disabled={asked || blocking}
+                <Button theme={theme} label={asked ? t('memberships.requested') : t('memberships.want')} disabled={asked}
                   busy={busy === `r${p.id}`}
                   onPress={() => Alert.alert(p.name, t('memberships.wantConfirm', { org: org?.name ?? '' }), [
                     { text: t('common.cancel'), style: 'cancel' },

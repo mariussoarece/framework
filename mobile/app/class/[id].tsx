@@ -52,11 +52,8 @@ export default function ClassDetails() {
   const day0 = start ? dayKey(start, tz) : '';
   // the client's active membership that this booking would use
   const using = mine.find((m) => m.status === 'active' && !m.expired && plans.some((p) => p.id === m.plan_id)
-    && (m.remaining === null || m.remaining > 0) && m.starts_on! <= day0 && day0 <= m.ends_on!);
-
-  // one membership at a time: none can be requested while one is waiting or still usable
-  const blocking = mine.some((m) => m.status === 'pending'
-    || (m.status === 'active' && !m.expired && (m.remaining === null || m.remaining > 0)));
+    && (m.remaining === null || m.remaining > 0)
+    && (!m.starts_on || (m.starts_on <= day0 && day0 <= m.ends_on!)));   // not started yet = starts with this class
 
   async function want(p: MembershipPlan) {
     Alert.alert(p.name, t('memberships.wantConfirm', { org: org?.name ?? '' }), [
@@ -150,8 +147,6 @@ export default function ClassDetails() {
                   <Text style={{ color: theme.text, fontSize: 15 }}>
                     {t('memberships.usesYours', { name: using.name })} {planText.left(using)}
                   </Text>
-                ) : blocking ? (
-                  <Muted theme={theme}>{t('memberships.oneAtATime')}</Muted>
                 ) : plans.map((p) => {
                   const asked = mine.some((m) => m.plan_id === p.id && m.status === 'pending');
                   return (

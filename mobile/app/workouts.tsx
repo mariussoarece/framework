@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { MediaImage } from '../src/components/MediaImage';
 import { Message, Muted } from '../src/components/ui';
 import { useI18n } from '../src/i18n/I18nProvider';
-import { listSections, saveSectionOrder, sectionWorkoutCounts, type Section } from '../src/lib/data';
+import { listSections, lockedSections, saveSectionOrder, sectionWorkoutCounts, type Section } from '../src/lib/data';
 import { workoutCount } from '../src/lib/format';
 import { DragList } from '../src/components/DragList';
 import { AddButton } from '../src/components/AddButton';
@@ -28,6 +28,7 @@ export default function Workouts() {
   const [mediaKey, setMediaKey] = useState(0);   // bump to fetch pictures again (e.g. after approval)
   const [reordering, setReordering] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [locked, setLocked] = useState<Set<string>>(new Set());   // client: sections locked for me
   const [counts, setCounts] = useState<Record<string, number>>(() => cached<Record<string, number>>('section-counts') ?? {});
 
   const title = buttons.find((b) => b.type === 'workouts')?.label ?? '';
@@ -35,14 +36,16 @@ export default function Workouts() {
   const load = useCallback(async () => {
     setMediaKey((k) => k + 1);
     try {
-      const [list, c] = await Promise.all([listSections(), sectionWorkoutCounts()]);
+      const [list, c, l] = await Promise.all([listSections(), sectionWorkoutCounts(),
+        isOwner ? Promise.resolve([]) : lockedSections()]);
+      setLocked(new Set(l.map((x) => x.section_id)));
       setSections(remember('sections', list));
       setCounts(remember('section-counts', c));
       setError(null);
     } catch (err) {
       setError(tError(err));
     }
-  }, [tError]);
+  }, [isOwner, tError]);
 
   useFocusEffect(useCallback(() => {
     navigation.setOptions({ title });
@@ -123,8 +126,15 @@ export default function Workouts() {
                 </View>}
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>{s.name}</Text>
-              <Text style={{ color: theme.muted, fontSize: 15 }}>{workoutCount(language, counts[s.id] ?? 0)}</Text>
+              <Text style={{ color: theme.muted, fontSize: 15 }}>
+                {locked.has(s.id) ? t('sections.lockedForMe')
+                  : isOwner && s.requires_plan ? `${workoutCount(language, counts[s.id] ?? 0)} · ${t('sections.lockedShort')}`
+                    : workoutCount(language, counts[s.id] ?? 0)}
+              </Text>
             </View>
+            {locked.has(s.id) || (isOwner && s.requires_plan)
+              ? <Ionicons name="lock-closed" size={20} color={theme.muted} accessibilityLabel={t('sections.lockedShort')} />
+              : null}
             {isOwner ? (
               <Pressable onPress={() => router.push({ pathname: '/section-edit', params: { id: s.id } })} hitSlop={10}
                 accessibilityRole="button" accessibilityLabel={t('sections.edit')}>
