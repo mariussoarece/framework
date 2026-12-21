@@ -9,3 +9,6 @@ infra/secrets/*
 mobile/.env
 mobile/ios/
 mobile/android/
+infra/site/video/
+infra/site/video.*/
+mobile/dist-web/

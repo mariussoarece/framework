@@ -139,3 +139,20 @@ update organizations set owner_id = (select id from profiles where email = 'owne
 ```
 
 To rename MyRitmio, edit its name in the app as its owner. To make another organization the default, call `set_default_organization` as super admin.
+
+## Web version of the app (https://myritmio.com/video/)
+
+The same app, built for browsers. Each studio has its own link with its join code:
+`https://myritmio.com/video/<join code>/` (for example `/video/yogawithmarius/`). A client who opens it
+signs in or creates an account and joins that studio without typing the code.
+
+After `git pull` on the VPS:
+
+```bash
+cd /opt/framework && ./infra/scripts/build-web.sh     # builds into infra/site/video/ (about 2-4 minutes)
+```
+
+Once, in the host nginx site for myritmio.com, add the two `location /video/` blocks from
+`infra/nginx/myritmio-site.conf.example`, then `sudo nginx -t && sudo systemctl reload nginx`.
+The API (api.myritmio.com) accepts browser calls from https://myritmio.com (CORS on `/api/`),
+which needs `docker compose restart nginx` (in infra/) after pulling this change.

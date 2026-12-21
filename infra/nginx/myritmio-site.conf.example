@@ -8,6 +8,15 @@ server {
     root /opt/framework/infra/site;
     index index.html;
 
+    # The web version of the app (built by infra/scripts/build-web.sh into site/video/).
+    # Every address under /video/ (a studio link like /video/yogawithmarius/, a workout, ...) opens the app.
+    location /video/ {
+        try_files $uri /video/index.html;
+    }
+    location /video/_expo/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";   # file names change on each build
+    }
+
     location / {
         try_files $uri $uri/ =404;
     }

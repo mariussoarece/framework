@@ -67,7 +67,8 @@
       ]
     ],
     "experiments": {
-      "typedRoutes": false
+      "typedRoutes": false,
+      "baseUrl": "/video"
     },
     "extra": {
       "router": {
@@ -80,6 +81,12 @@
       }
     },
     "owner": "soarecems-team",
-    "icon": "./assets/images/icon.png"
+    "icon": "./assets/images/icon.png",
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/images/icon.png",
+      "name": "MyRitmio"
+    }
   }
 }

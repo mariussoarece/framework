@@ -1,5 +1,13 @@
 # The nginx image fills in ${DOMAIN} and ${MEDIA_LINK_SECRET} from the environment.
 
+# The web app (https://myritmio.com/video/) may call /api/ from the browser.
+# /auth/v1 and /rest/v1 answer CORS themselves.
+map $http_origin $cors_origin {
+    default                  "";
+    "https://myritmio.com"     $http_origin;
+    "https://www.myritmio.com" $http_origin;
+}
+
 server {
     listen 80;
     server_name ${DOMAIN};
@@ -39,6 +47,16 @@ server {
 
     # Node server: uploads, signed links, payments, account deletion, Stripe webhook
     location /api/ {
+        if ($request_method = OPTIONS) {
+            add_header Access-Control-Allow-Origin  $cors_origin always;
+            add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" always;
+            add_header Access-Control-Allow-Headers "*" always;
+            add_header Access-Control-Max-Age       86400 always;
+            add_header Vary Origin always;
+            return 204;
+        }
+        add_header Access-Control-Allow-Origin $cors_origin always;
+        add_header Vary Origin always;
         proxy_pass http://api:8080;
         proxy_request_buffering off;   # stream big uploads straight to the server
         proxy_read_timeout 600s;

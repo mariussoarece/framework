@@ -1,10 +1,11 @@
 import React from 'react';
+import '../src/lib/webAlert';   // browser dialogs for Alert on the web
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { I18nProvider, useI18n } from '../src/i18n/I18nProvider';
 import { SessionProvider, useSession } from '../src/lib/session';
-import { AppState } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { refreshBadge, registerForPush, startPushListeners } from '../src/lib/push';
 
 // Registers this phone for notifications once someone is signed in, and follows taps.
@@ -50,7 +51,12 @@ export default function RootLayout() {
         <SessionProvider>
           <StatusBar style="auto" />
           <PushSetup />
-          <Routes />
+          {Platform.OS === 'web' ? (
+            // on a computer the app is a centred column, like on a phone or tablet
+            <View style={{ flex: 1, backgroundColor: '#E4E8EE' }}>
+              <View style={{ flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' }}><Routes /></View>
+            </View>
+          ) : <Routes />}
         </SessionProvider>
       </I18nProvider>
     </SafeAreaProvider>

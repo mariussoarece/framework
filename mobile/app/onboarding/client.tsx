@@ -1,8 +1,10 @@
 // Client path: join with a code, or continue with the default organization.
+// Opened from a studio link (myritmio.com/video/<code>/), the code is filled in and looked up.
 import React, { useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { Button, Field, Message, Screen, Title } from '../../src/components/ui';
 import { useI18n } from '../../src/i18n/I18nProvider';
+import { pendingJoinCode, setPendingJoinCode } from '../../src/lib/joinLink';
 import { supabase } from '../../src/lib/supabase';
 import { useSession } from '../../src/lib/session';
 
@@ -26,9 +28,14 @@ export default function ClientOnboarding() {
     });
   }, []);
 
-  async function find() {
+  // a studio link was opened: look that studio up right away
+  useEffect(() => {
+    pendingJoinCode().then((c) => { if (c) { setCode(c); find(c); } });
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function find(fromLink?: string) {
     setError(null); setFound(null);
-    const c = code.trim().toLowerCase();
+    const c = (fromLink ?? code).trim().toLowerCase();
     if (!c) return;
     setBusy(true);
     const { data, error: err } = await supabase.rpc('find_organization', { p_code: c });
@@ -45,6 +52,7 @@ export default function ClientOnboarding() {
       const { error: err } = await supabase.rpc('join_organization', { p_code: joinCode });
       if (err) throw err;
       await setPendingRole(null);
+      await setPendingJoinCode(null);
       await refresh();
       router.replace('/');
     } catch (err) {
@@ -61,10 +69,10 @@ export default function ClientOnboarding() {
       <Message text={error} />
       <Field label={t('client.code')} hint={t('client.codeHint')} value={code}
         onChangeText={(v) => { setCode(v); setFound(null); }}
-        autoCapitalize="none" autoCorrect={false} onSubmitEditing={find} returnKeyType="search" />
+        autoCapitalize="none" autoCorrect={false} onSubmitEditing={() => find()} returnKeyType="search" />
       {found
         ? <Button label={t('client.join', { name: found.name })} onPress={() => join(found.join_code)} busy={busy} />
-        : <Button label={t('client.find')} onPress={find} busy={busy} disabled={!code.trim()} />}
+        : <Button label={t('client.find')} onPress={() => find()} busy={busy} disabled={!code.trim()} />}
       {fallback
         ? <Button kind="secondary" label={t('client.default', { name: fallback.name })} onPress={() => join(null)} disabled={busy} />
         : null}
