@@ -1,8 +1,8 @@
 // Owner: the "+ Add workout" form (also used to edit).
 // Name, sets, repetitions OR time, rest, rich-text description, pictures/videos,
-// warning, what to avoid, and which sections show it.
+// warning, what to avoid, which of them clients see, and which sections show it.
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Button, Choice, Field, Message, Muted, Screen } from '../src/components/ui';
 import { pickMedia, Thumb } from '../src/components/media';
@@ -38,6 +38,8 @@ export default function WorkoutEdit() {
   const [rest, setRest] = useState('30');
   const [warning, setWarning] = useState('');
   const [avoid, setAvoid] = useState('');
+  // what clients see; the values stay saved when a part is hidden
+  const [shown, setShown] = useState<Shown>({ numbers: true, avoid: true, warning: true });
   const [sections, setSections] = useState<Section[]>([]);
   const [chosen, setChosen] = useState<string[]>(section ? [section] : []);
   const [existing, setExisting] = useState<MediaRow[]>([]);
@@ -62,6 +64,7 @@ export default function WorkoutEdit() {
         setRest(String(w.rest_seconds ?? 0));
         setWarning(w.warning ?? '');
         setAvoid(w.avoid ?? '');
+        setShown({ numbers: w.show_numbers !== false, avoid: w.show_avoid !== false, warning: w.show_warning !== false });
         setInitialDoc(w.description);
         setChosen(await workoutSectionIds(id));
         const media = await workoutMedia(id);
@@ -81,12 +84,13 @@ export default function WorkoutEdit() {
   return (
     <Form
       {...{ id, org: org.id, theme, t, tError, name, setName, sets, setSets, mode, setMode, reps, setReps, time, setTime,
-        rest, setRest, warning, setWarning, avoid, setAvoid, sections, chosen, setChosen, existing, removed, setRemoved,
+        rest, setRest, warning, setWarning, avoid, setAvoid, shown, setShown, sections, chosen, setChosen, existing, removed, setRemoved,
         picked, setPicked, order, setOrder, busy, setBusy, progress, setProgress, error, setError, initialDoc }}
     />
   );
 }
 
+type Shown = { numbers: boolean; avoid: boolean; warning: boolean };
 type Picked = PickedAsset & { key: string };   // a new picture/video, not uploaded yet
 type Item = { key: string; existing?: MediaRow; picked?: Picked };
 
@@ -97,6 +101,7 @@ type FormProps = {
   mode: Mode; setMode: (m: Mode) => void; reps: string; setReps: (v: string) => void;
   time: string; setTime: (v: string) => void; rest: string; setRest: (v: string) => void;
   warning: string; setWarning: (v: string) => void; avoid: string; setAvoid: (v: string) => void;
+  shown: Shown; setShown: (v: Shown) => void;
   sections: Section[]; chosen: string[]; setChosen: (v: string[]) => void;
   existing: MediaRow[]; removed: string[]; setRemoved: (v: string[]) => void;
   picked: Picked[]; setPicked: (v: Picked[]) => void;
@@ -104,6 +109,22 @@ type FormProps = {
   busy: boolean; setBusy: (v: boolean) => void; progress: string | null; setProgress: (v: string | null) => void;
   error: string | null; setError: (v: string | null) => void; initialDoc: RichDoc | null;
 };
+
+// A switch row: "show this to clients" on or off.
+function Toggle({ title, hint, value, onChange, theme }: {
+  title: string; hint?: string; value: boolean; onChange: () => void; theme: ReturnType<typeof themeFor>;
+}) {
+  return (
+    <Pressable onPress={onChange} accessibilityRole="switch" accessibilityState={{ checked: value }}
+      style={[styles.toggle, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>{title}</Text>
+        {hint ? <Text style={{ color: theme.muted, fontSize: 13 }}>{hint}</Text> : null}
+      </View>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: theme.primary }} />
+    </Pressable>
+  );
+}
 
 function Form(p: FormProps) {
   const { t, theme } = p;
@@ -143,13 +164,17 @@ function Form(p: FormProps) {
 
   async function save() {
     p.setError(null);
-    const setsN = positiveInt(p.sets);
-    const repsN = p.mode === 'reps' ? positiveInt(p.reps) : null;
-    const timeN = p.mode === 'time' ? positiveInt(p.time) : null;
-    const restN = p.rest.trim() === '' ? 0 : positiveInt(p.rest, true);
+    let setsN = positiveInt(p.sets);
+    let repsN = p.mode === 'reps' ? positiveInt(p.reps) : null;
+    let timeN = p.mode === 'time' ? positiveInt(p.time) : null;
+    let restN = p.rest.trim() === '' ? 0 : positiveInt(p.rest, true);
     if (!p.name.trim()) return p.setError(t('workout.invalidName'));
-    if (setsN === null || restN === null || (p.mode === 'reps' ? repsN === null : timeN === null)) {
-      return p.setError(t('workout.invalidNumbers'));
+    const badNumbers = setsN === null || restN === null || (p.mode === 'reps' ? repsN === null : timeN === null);
+    if (badNumbers && p.shown.numbers) return p.setError(t('workout.invalidNumbers'));
+    if (badNumbers) {
+      // hidden from clients: keep what is valid, fill the rest so the workout can be saved
+      setsN = setsN ?? 1; restN = restN ?? 0;
+      if (p.mode === 'reps') repsN = repsN ?? 1; else timeN = timeN ?? 30;
     }
     if (!p.chosen.length) return p.setError(t('workout.needSection'));
 
@@ -164,6 +189,9 @@ function Form(p: FormProps) {
         description: await editorDoc(editor),
         warning: p.warning.trim() || null,
         avoid: p.avoid.trim() || null,
+        show_numbers: p.shown.numbers,
+        show_avoid: p.shown.avoid,
+        show_warning: p.shown.warning,
       };
       const w = await saveWorkout(p.org, p.id ?? null, input, p.chosen);
 
@@ -237,6 +265,9 @@ function Form(p: FormProps) {
       <Field theme={theme} label={t('workout.name')} hint={t('workout.nameHint')} value={p.name}
         onChangeText={p.setName} maxLength={80} />
 
+      <Toggle theme={theme} title={t('workout.showNumbers')} hint={t('workout.showHint')}
+        value={p.shown.numbers} onChange={() => p.setShown({ ...p.shown, numbers: !p.shown.numbers })} />
+      {p.shown.numbers ? (<>
       {numberField(t('workout.sets'), p.sets, p.setSets)}
 
       <Text style={[styles.label, { color: theme.text }]}>{t('workout.mode')}</Text>
@@ -259,6 +290,7 @@ function Form(p: FormProps) {
         : numberField(t('workout.time'), p.time, p.setTime)}
 
       {numberField(t('workout.rest'), p.rest, p.setRest)}
+      </>) : null}
 
       <Text style={[styles.label, { color: theme.text }]}>{t('workout.description')}</Text>
       <RichEditor editor={editor} theme={theme} height={220} />
@@ -281,8 +313,16 @@ function Form(p: FormProps) {
 
       <Field theme={theme} label={t('workout.avoid')} hint={t('workout.avoidHint')} value={p.avoid}
         onChangeText={p.setAvoid} multiline maxLength={1000} />
+      {p.avoid.trim() ? (
+        <Toggle theme={theme} title={t('workout.showAvoid')} hint={t('workout.showHint')}
+          value={p.shown.avoid} onChange={() => p.setShown({ ...p.shown, avoid: !p.shown.avoid })} />
+      ) : null}
       <Field theme={theme} label={t('workout.warning')} hint={t('workout.warningHint')} value={p.warning}
         onChangeText={p.setWarning} multiline maxLength={1000} />
+      {p.warning.trim() ? (
+        <Toggle theme={theme} title={t('workout.showWarning')} hint={t('workout.showHint')}
+          value={p.shown.warning} onChange={() => p.setShown({ ...p.shown, warning: !p.shown.warning })} />
+      ) : null}
 
       <Text style={[styles.label, { color: theme.text }]}>{t('workout.sections')}</Text>
       {p.sections.map((s) => (
@@ -303,4 +343,5 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', gap: 10 },
   segmentItem: { flex: 1, borderWidth: 2, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
   thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 12, padding: 12 },
 });

@@ -154,7 +154,7 @@ export default function SectionScreen() {
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>{w.name}</Text>
               <Text style={{ color: theme.muted, fontSize: 15 }}>
-                {[workoutSummary(language, w), restText(language, w)].filter(Boolean).join(' · ')}
+                {(w.show_numbers === false ? [] : [workoutSummary(language, w), restText(language, w)]).filter(Boolean).join(' · ')}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={22} color={theme.muted} />

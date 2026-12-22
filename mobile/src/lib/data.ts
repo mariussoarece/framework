@@ -24,6 +24,10 @@ export type Workout = {
   description: RichDoc | null;
   warning: string | null;
   avoid: string | null;
+  // what clients see (026); missing on an old server = shown
+  show_numbers?: boolean;
+  show_avoid?: boolean;
+  show_warning?: boolean;
 };
 
 export type WorkoutInput = Omit<Workout, 'id' | 'organization_id'>;

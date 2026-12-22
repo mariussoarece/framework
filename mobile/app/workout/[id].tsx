@@ -60,8 +60,9 @@ export default function WorkoutScreen() {
 
   // clients only receive published media from the server; owners also see what is waiting
   const visible = media.filter((m) => m.status === 'published' || isOwner).map((m) => m.id);
-  const summary = workoutSummary(language, w);
-  const rest = restText(language, w);
+  const numbers = w.show_numbers !== false;
+  const summary = numbers ? workoutSummary(language, w) : '';
+  const rest = numbers ? restText(language, w) : '';
 
   return (
     <ScreenBackground theme={theme}>
@@ -84,10 +85,10 @@ export default function WorkoutScreen() {
           </View>
         ) : null}
 
-        {w.avoid ? (
+        {w.avoid && w.show_avoid !== false ? (
           <Notice icon="hand-left-outline" title={t('workout.avoidTitle')} text={w.avoid} bg="#FDECEA" fg="#8C1D18" />
         ) : null}
-        {w.warning ? (
+        {w.warning && w.show_warning !== false ? (
           <Notice icon="warning-outline" title={t('workout.warningTitle')} text={w.warning} bg="#FFF4E5" fg="#7A4100" />
         ) : null}
 
